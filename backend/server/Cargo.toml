@@ -1,0 +1,11 @@
+[package]
+name = "server"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+actix-web = "4"
+dotenvy = "0.15"
+sqlx = { version = "0.8", features = ["postgres", "runtime-tokio-native-tls"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+processor = { path = "../processor" }

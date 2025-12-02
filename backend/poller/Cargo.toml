@@ -1,0 +1,22 @@
+[package]
+name = "poller"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+tokio = { version = "1", features = ["full"] }
+tokio-tungstenite = { version = "0.21", features = ["rustls-tls-native-roots"] }
+tungstenite = { version = "0.21", features = ["rustls-tls-native-roots"] }
+serde = { version = "1.0", features = ["derive"] }
+chrono = { version = "0.4", features = ["serde"] }
+serde_json = "1"
+futures = "0.3"
+serde_with = "3"
+dotenvy = "0.15"
+common = { path = "../common" }
+redis = { version = "0.32", features = [
+  "tokio-comp",
+  "aio",
+  "streams",
+  "connection-manager",
+] }
