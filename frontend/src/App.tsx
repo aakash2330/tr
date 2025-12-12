@@ -1,14 +1,12 @@
-import "./App.css";
-import { Markets } from "./components/markets";
+import { Routes, Route } from "react-router";
+import { LandingPage } from "./pages/landing";
+import { MarketPage } from "./pages/market";
 
-function App() {
+export default function App() {
   return (
-    <>
-      <div className="h-screen">
-        Markets : <Markets></Markets>
-      </div>
-    </>
+    <Routes>
+      <Route path="/" element={<LandingPage />} />
+      <Route path="market/:marketId" element={<MarketPage />} />
+    </Routes>
   );
 }
-
-export default App;

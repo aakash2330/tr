@@ -1,54 +1,99 @@
 use chrono::{TimeZone, Utc};
-use common::BinanceKline;
+use common::{BATCH_DURATION, BinanceKline, GROUP, STREAM};
 use dotenvy::dotenv;
+use redis::{
+    AsyncCommands,
+    aio::ConnectionManager,
+    streams::{StreamReadOptions, StreamReadReply},
+};
 use sqlx::{PgPool, Pool, Postgres, QueryBuilder};
 use std::env;
-use tokio::sync::mpsc::Receiver;
+use tokio::time::{Duration, sleep};
 
 pub struct Batcher {
-    buffer: Vec<BinanceKline>,
-    rx: Receiver<BinanceKline>,
     pool: Pool<Postgres>,
+    con: ConnectionManager,
+    buffer: Vec<BinanceKline>,
 }
 
 impl Batcher {
-    pub async fn new(rx: Receiver<BinanceKline>) -> Self {
+    pub async fn new() -> Self {
         dotenv().ok();
-        let key = "DATABASE_URL";
-        let db_url = env::var(key).expect("DATABASE_URL MISSING");
+        let db_key = "DATABASE_URL";
+        let db_url = env::var(db_key).expect("DATABASE_URL MISSING");
         let pool = PgPool::connect(&db_url).await.unwrap();
 
-        let buffer: Vec<BinanceKline> = vec![];
-        Batcher { buffer, rx, pool }
+        let redis_key = "REDIS_URL";
+        let redis_url = env::var(redis_key).expect("REDIS_URL MISSING");
+
+        let client = redis::Client::open(redis_url).unwrap();
+        let con = ConnectionManager::new(client).await.unwrap();
+        let buffer = vec![];
+        Batcher { buffer, pool, con }
     }
 
     pub async fn initialize(&mut self) {
         println!("batcher is listnening");
+
+        let opts = StreamReadOptions::default()
+            .group(GROUP, "batcher")
+            .count(100)
+            .flock(0);
+
         loop {
-            if let Some(data) = self.rx.recv().await {
-                println!(">>>>{:?}", &data);
-                self.buffer.push(data);
-                if self.buffer.len() >= 10 {
-                    let mut query_builder: QueryBuilder<Postgres> =
-                        QueryBuilder::new("INSERT INTO trades (ts, symbol, price, size) ");
+            let reply: StreamReadReply = self
+                .con
+                .xread_options(&[STREAM], &[">"], &opts)
+                .await
+                .unwrap();
 
-                    query_builder.push_values(&self.buffer, |mut b, data| {
-                        let ts = Utc
-                            .timestamp_millis_opt(data.t as i64)
-                            .single()
-                            .expect("invalid timestamp millis");
+            //collect all data in a cleaner format in the buffer
 
-                        b.push_bind(ts)
-                            .push_bind(data.s.clone())
-                            .push_bind(data.c as i64)
-                            .push_bind(data.n as i64);
-                    });
+            let mut query_builder: QueryBuilder<Postgres> =
+                QueryBuilder::new("INSERT INTO trades (ts, symbol, size, close, open, high, low) ");
 
-                    query_builder.build().execute(&self.pool).await.unwrap();
-                    println!("Inserted {} trades", self.buffer.len());
-                    self.buffer.clear();
+            for stream in reply.keys {
+                for stream_id in stream.ids {
+                    for (_, value) in stream_id.map {
+                        let value_str: String = redis::from_redis_value(&value).unwrap();
+                        let kline_data: BinanceKline = serde_json::from_str(&value_str).unwrap();
+                        println!("[batcher] received {:?}", kline_data);
+                        self.buffer.push(kline_data);
+                    }
+                    let _: i32 = redis::cmd("XACK")
+                        .arg(STREAM)
+                        .arg(GROUP)
+                        .arg(&stream_id.id)
+                        .query_async(&mut self.con)
+                        .await
+                        .unwrap();
                 }
             }
+
+            query_builder.push_values(&self.buffer, |mut b, data| {
+                let ts = Utc
+                    .timestamp_millis_opt(data.t as i64)
+                    .single()
+                    .expect("invalid timestamp millis");
+
+                b.push_bind(ts)
+                    .push_bind(data.s.clone())
+                    .push_bind(data.n as i64)
+                    .push_bind(data.c)
+                    .push_bind(data.o)
+                    .push_bind(data.h)
+                    .push_bind(data.l);
+            });
+
+            let result = query_builder.build().execute(&self.pool).await.unwrap();
+            println!(
+                "Inserted {} trades with result {:?}",
+                self.buffer.len(),
+                result
+            );
+            self.buffer.clear();
+            // batch every 5 seconds
+            sleep(Duration::from_secs(BATCH_DURATION)).await;
         }
     }
 }

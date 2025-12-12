@@ -1,7 +1,11 @@
+import { NavLink } from "react-router";
+
 export function Markets() {
   return (
     <ul>
-      <li>BTC_USD</li>
+      <NavLink to="/market/BTCUSDT" end>
+        <li>BTC_USD</li>
+      </NavLink>
     </ul>
   );
 }

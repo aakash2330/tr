@@ -1,16 +1,10 @@
-use std::env;
-
-use common::BinanceKline;
+use common::{BINANCE_WS_URL, BinanceKline, GROUP, STREAM};
 use dotenvy::dotenv;
 use futures::{SinkExt, StreamExt};
-use redis::AsyncCommands;
 use redis::aio::ConnectionManager;
+use std::env;
 use tokio_tungstenite::connect_async;
 use tungstenite::Message;
-
-const BINANCE_WS_URL: &str = "wss://stream.binance.com:9443/ws";
-const STREAM: &str = "mystream";
-const GROUP: &str = "mygroup";
 
 #[tokio::main]
 async fn main() {
@@ -18,27 +12,8 @@ async fn main() {
     let key = "REDIS_URL";
     let redis_url = env::var(key).expect("REDIS_URL MISSING");
     let client = redis::Client::open(redis_url).unwrap();
-    let manager = ConnectionManager::new(client).await.unwrap();
-
-    {
-        let mut con = manager.clone();
-        let res: redis::RedisResult<String> = redis::cmd("XGROUP")
-            .arg("CREATE")
-            .arg(STREAM)
-            .arg(GROUP)
-            .arg("$")
-            .arg("MKSTREAM")
-            .query_async(&mut con)
-            .await;
-
-        if let Err(e) = res {
-            if !e.to_string().contains("BUSYGROUP") {
-                eprintln!("{e}");
-            }
-        }
-    };
-    // let _: () = con.rpush("my_queue", "task1").unwrap();
-    // let task: Option<String> = con.brpop("my_queue", 0 as f64).unwrap();
+    let mut con = ConnectionManager::new(client).await.unwrap();
+    create_stream(&mut con).await;
 
     let (mut socket, _) = connect_async(BINANCE_WS_URL)
         .await
@@ -65,7 +40,16 @@ async fn main() {
                 } else {
                     let info = msg.get("k").unwrap().clone();
                     let data: BinanceKline = serde_json::from_value(info).unwrap();
-                    // tx.send(data).await.unwrap();
+                    let json_data = serde_json::json!(data);
+                    let id: String = redis::cmd("XADD")
+                        .arg(STREAM)
+                        .arg("*")
+                        .arg("msg")
+                        .arg(format!("{json_data}"))
+                        .query_async(&mut con)
+                        .await
+                        .unwrap();
+                    println!("Produced id {id} , data {json_data}");
                 }
             }
             _ => continue,
@@ -73,16 +57,19 @@ async fn main() {
     }
 }
 
-// async fn producer(mut con: ConnectionManager) -> redis::RedisResult<()> {
-//     for i in 1..=5 {
-//         let id: String = redis::cmd("XADD")
-//             .arg(STREAM)
-//             .arg("*")
-//             .arg("msg")
-//             .arg(format!("hello-{i}"))
-//             .query_async(&mut con)
-//             .await?;
-//         println!("Produced {id}");
-//     }
-//     Ok(())
-// }
+async fn create_stream(con: &mut ConnectionManager) {
+    let res: redis::RedisResult<String> = redis::cmd("XGROUP")
+        .arg("CREATE")
+        .arg(STREAM)
+        .arg(GROUP)
+        .arg("$")
+        .arg("MKSTREAM")
+        .query_async(con)
+        .await;
+
+    if let Err(e) = res {
+        if !e.to_string().contains("BUSYGROUP") {
+            eprintln!("{e}");
+        }
+    }
+}

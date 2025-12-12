@@ -6,7 +6,6 @@ pub mod batcher;
 
 #[tokio::main]
 async fn main() {
-    let (tx, rx): (Sender<BinanceKline>, Receiver<BinanceKline>) = mpsc::channel(100);
-    let mut batcher = Batcher::new(rx).await;
+    let mut batcher = Batcher::new().await;
     batcher.initialize().await;
 }
