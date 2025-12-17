@@ -9,6 +9,7 @@ import { z } from "zod";
 import { useRef, useCallback } from "react";
 import { useWebSocket } from "./ws";
 import type { Time } from "lightweight-charts";
+import { Book } from "./components/book";
 
 export const BackendCandleDataSchema = z.object({
   t: z.number(), // timestamp in milliseconds
@@ -29,7 +30,7 @@ export function MarketPage() {
     queryKey: ["market"],
     queryFn: async () => {
       const res = await axios.get(
-        `${import.meta.env.VITE_API_URL}/market?symbol=${marketId}&interval=5m&range=1m`,
+        `${import.meta.env.VITE_API_URL}/market?symbol=${marketId}&interval=1m&range=1m`,
       );
       const validatedData = BackendCandleDataArraySchema.parse(res.data);
       const data = validatedData.map((d) => {
@@ -67,5 +68,10 @@ export function MarketPage() {
   if (!query.data?.length) {
     return <></>;
   }
-  return <CandlestickChart ref={chartRef} data={query.data}></CandlestickChart>;
+  return (
+    <>
+      <CandlestickChart ref={chartRef} data={query.data}></CandlestickChart>
+      <Book></Book>
+    </>
+  );
 }

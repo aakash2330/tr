@@ -1,4 +1,4 @@
-use common::{BINANCE_WS_URL, BinanceKline, GROUP, STREAM};
+use common::{BINANCE_WS_URL, BinanceKline, POLLER_STREAM, POLLER_STREAM_GROUP};
 use dotenvy::dotenv;
 use futures::{SinkExt, StreamExt};
 use redis::aio::ConnectionManager;
@@ -42,7 +42,7 @@ async fn main() {
                     let data: BinanceKline = serde_json::from_value(info).unwrap();
                     let json_data = serde_json::json!(data);
                     let id: String = redis::cmd("XADD")
-                        .arg(STREAM)
+                        .arg(POLLER_STREAM)
                         .arg("*")
                         .arg("msg")
                         .arg(format!("{json_data}"))
@@ -60,8 +60,8 @@ async fn main() {
 async fn create_stream(con: &mut ConnectionManager) {
     let res: redis::RedisResult<String> = redis::cmd("XGROUP")
         .arg("CREATE")
-        .arg(STREAM)
-        .arg(GROUP)
+        .arg(POLLER_STREAM)
+        .arg(POLLER_STREAM_GROUP)
         .arg("$")
         .arg("MKSTREAM")
         .query_async(con)

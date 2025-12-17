@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
+use strum_macros::EnumIter;
 
-#[derive(Debug, Hash, Eq, PartialEq, Deserialize, Serialize)]
+#[derive(Debug, Hash, Eq, PartialEq, Deserialize, Serialize, EnumIter)]
 pub enum TickInterval {
     #[serde(rename = "1m")]
     OneM,

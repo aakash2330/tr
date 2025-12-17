@@ -100,44 +100,50 @@ impl BinanceListener {
                     } else {
                         let k = msg.get("k").unwrap().to_string();
                         let k: serde_json::Value = serde_json::from_str(&k).unwrap();
-                        let interval = k.get("i").unwrap().as_str().unwrap();
-                        let interval = match TickInterval::from_str(interval) {
-                            Some(i) => i,
-                            None => {
-                                eprintln!("Invalid interval: {}", interval);
-                                return;
+                        let x: bool = k.get("x").unwrap().as_bool().unwrap();
+
+                        if x {
+                            let interval = k.get("i").unwrap().as_str().unwrap();
+                            let interval = match TickInterval::from_str(interval) {
+                                Some(i) => i,
+                                None => {
+                                    eprintln!("Invalid interval: {}", interval);
+                                    return;
+                                }
+                            };
+                            let info = msg.get("k").unwrap().clone();
+                            let data: BinanceKline = serde_json::from_value(info).unwrap();
+                            match interval {
+                                TickInterval::OneM => {
+                                    self.tx
+                                        .send(SubscriptionManagerMessages::Broadcast {
+                                            data,
+                                            interval: TickInterval::OneM,
+                                        })
+                                        .await
+                                        .unwrap();
+                                }
+                                TickInterval::FiveM => {
+                                    self.tx
+                                        .send(SubscriptionManagerMessages::Broadcast {
+                                            data,
+                                            interval: TickInterval::FiveM,
+                                        })
+                                        .await
+                                        .unwrap();
+                                }
+                                TickInterval::FifteenM => {
+                                    self.tx
+                                        .send(SubscriptionManagerMessages::Broadcast {
+                                            data,
+                                            interval: TickInterval::FifteenM,
+                                        })
+                                        .await
+                                        .unwrap();
+                                }
                             }
-                        };
-                        let info = msg.get("k").unwrap().clone();
-                        let data: BinanceKline = serde_json::from_value(info).unwrap();
-                        match interval {
-                            TickInterval::OneM => {
-                                self.tx
-                                    .send(SubscriptionManagerMessages::Broadcast {
-                                        data,
-                                        interval: TickInterval::OneM,
-                                    })
-                                    .await
-                                    .unwrap();
-                            }
-                            TickInterval::FiveM => {
-                                self.tx
-                                    .send(SubscriptionManagerMessages::Broadcast {
-                                        data,
-                                        interval: TickInterval::FiveM,
-                                    })
-                                    .await
-                                    .unwrap();
-                            }
-                            TickInterval::FifteenM => {
-                                self.tx
-                                    .send(SubscriptionManagerMessages::Broadcast {
-                                        data,
-                                        interval: TickInterval::FifteenM,
-                                    })
-                                    .await
-                                    .unwrap();
-                            }
+                        } else {
+                            println!("x-{}", x);
                         }
                     }
                 }

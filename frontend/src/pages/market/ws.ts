@@ -15,7 +15,15 @@ export function useWebSocket(
 
     ws.onopen = () => {
       setSocket(ws);
-      ws.send("subscribe");
+      ws.send(
+        JSON.stringify({
+          event: "subscribe",
+          data: {
+            symbol: "btc-usd",
+            interval: "1m",
+          },
+        }),
+      );
     };
 
     ws.onmessage = (event) => {
@@ -24,6 +32,7 @@ export function useWebSocket(
         const validatedData = BackendCandleDataSchema.parse(parsedData);
         setMessages((prevMessages) => [...prevMessages, validatedData]);
         onMessage?.(validatedData);
+        console.log({ validatedData });
       } catch (error) {
         console.error("Failed to parse or validate WebSocket message:", error);
       }

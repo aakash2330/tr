@@ -1,4 +1,6 @@
+mod stream;
 use serde::{Deserialize, Deserializer, Serialize};
+pub use stream::create_stream;
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct BinanceKline {
@@ -53,7 +55,41 @@ where
     deserializer.deserialize_any(F64Visitor)
 }
 
-pub const STREAM: &str = "binance_stream";
-pub const GROUP: &str = "binance_stream_group";
+pub const POLLER_STREAM: &str = "POLLER_STREAM";
+pub const POLLER_STREAM_GROUP: &str = "POLLER_STREAM_GROUP";
 pub const BATCH_DURATION: u64 = 10; //secs
 pub const BINANCE_WS_URL: &str = "wss://stream.binance.com:9443/ws";
+
+pub const REQUEST_STREAM: &str = "REQUEST_STREAM";
+pub const REQUEST_STREAM_GROUP: &str = "REQUEST_STREAM_GROUP";
+pub const REQUEST_STREAM_CONSUMER: &str = "REQUEST_STREAM_CONSUMER";
+pub const RESPONSE_STREAM: &str = "RESPONSE_STREAM";
+pub const RESPONSE_STREAM_GROUP: &str = "RESPONSE_STREAM_GROUP";
+pub const RESPONSE_STREAM_CONSUMER: &str = "RESPONSE_STREAM_CONSUMER";
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub enum OrderType {
+    #[serde(rename = "market")]
+    Market,
+    #[serde(rename = "limit")]
+    Limit,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct PlaceOrderParams {
+    // pub order_type: OrderType,
+    pub symbol: String,
+    pub price: f64,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct RequestStreamItem {
+    pub request_id: String,
+    pub data: PlaceOrderParams,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct ResponseStreamItem {
+    pub request_id: String,
+    pub success: bool,
+}

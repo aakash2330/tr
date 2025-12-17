@@ -86,6 +86,7 @@ impl SubscriptionManager {
     pub async fn broadcast(&mut self, data: BinanceKline, interval: TickInterval) {
         if let Some(intervals) = self.subscriptions.get_mut(BTC_USD) {
             if let Some(subscribers) = intervals.get(&interval) {
+                println!("broadcasting to {:?}", subscribers);
                 for (_, value) in subscribers {
                     value.send(data.clone()).await.unwrap();
                 }

@@ -1,5 +1,5 @@
 use chrono::{TimeZone, Utc};
-use common::{BATCH_DURATION, BinanceKline, GROUP, STREAM};
+use common::{BATCH_DURATION, BinanceKline, POLLER_STREAM, POLLER_STREAM_GROUP};
 use dotenvy::dotenv;
 use redis::{
     AsyncCommands,
@@ -36,14 +36,14 @@ impl Batcher {
         println!("batcher is listnening");
 
         let opts = StreamReadOptions::default()
-            .group(GROUP, "batcher")
+            .group(POLLER_STREAM_GROUP, "batcher")
             .count(100)
-            .flock(0);
+            .block(0);
 
         loop {
             let reply: StreamReadReply = self
                 .con
-                .xread_options(&[STREAM], &[">"], &opts)
+                .xread_options(&[POLLER_STREAM], &[">"], &opts)
                 .await
                 .unwrap();
 
@@ -61,8 +61,8 @@ impl Batcher {
                         self.buffer.push(kline_data);
                     }
                     let _: i32 = redis::cmd("XACK")
-                        .arg(STREAM)
-                        .arg(GROUP)
+                        .arg(POLLER_STREAM)
+                        .arg(POLLER_STREAM_GROUP)
                         .arg(&stream_id.id)
                         .query_async(&mut self.con)
                         .await

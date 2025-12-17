@@ -6,9 +6,13 @@ use actix_ws::AggregatedMessage;
 use common::BinanceKline;
 use futures_util::StreamExt as _;
 use snowflake::ProcessUniqueId;
+use strum::IntoEnumIterator;
 use tokio::sync::mpsc::{self, Receiver, Sender};
 
-use crate::subscription_manager::{SubscriptionManager, SubscriptionManagerMessages, WsMessage};
+use crate::{
+    interval::TickInterval,
+    subscription_manager::{SubscriptionManager, SubscriptionManagerMessages, WsMessage},
+};
 
 const BTC_USD: &str = "btc_usd";
 
@@ -57,9 +61,24 @@ async fn ws(
                         _ => {}
                     };
                 }
-                // Ok(AggregatedMessage::Ping(msg)) => {
-                //     session.pong(&msg).await.unwrap();
-                // }
+
+                Ok(AggregatedMessage::Close(info)) => {
+                    if let Some(i) = info {
+                        if let Some(desc) = i.description {
+                            println!("ws closed due to reason {}", desc);
+                        }
+                    }
+
+                    for item in TickInterval::iter() {
+                        data.subscription_manager_tx
+                            .send(SubscriptionManagerMessages::Unsubscribe {
+                                id: id.to_string(),
+                                interval: item,
+                            })
+                            .await
+                            .unwrap();
+                    }
+                }
                 _ => {}
             }
         }
