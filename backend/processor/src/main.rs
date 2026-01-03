@@ -2,6 +2,7 @@ use common::{
     REQUEST_STREAM, REQUEST_STREAM_CONSUMER, REQUEST_STREAM_GROUP, RESPONSE_STREAM,
     RESPONSE_STREAM_GROUP, RequestStreamItem, ResponseStreamItem, create_stream,
 };
+mod orderbook;
 use dotenvy::dotenv;
 use redis::{
     AsyncCommands,
